@@ -1,0 +1,240 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مكتب تكسي الحسن</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f3f6;font-family:Arial;color:#172033}
+header{background:#172033;color:white;padding:20px}
+header h2{margin:0}
+main{max-width:1100px;margin:auto;padding:15px}
+.card{background:white;padding:16px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
+input,button{width:100%;padding:13px;margin:7px 0;border:1px solid #ddd;border-radius:8px;font-size:16px}
+button{background:#e5a900;color:#172033;font-weight:bold;border:0}
+#map{height:430px;border-radius:10px}
+.hidden{display:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#f5f6f8;padding:15px;text-align:center;border-radius:9px}
+.stat strong{display:block;font-size:26px;margin-top:8px}
+.driver{padding:12px;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+.error{color:#c62828}
+.green{color:green}
+</style>
+</head>
+<body>
+
+<header>
+<h2>🚕 مكتب تكسي الحسن</h2>
+<p>لوحة التحكم والمتابعة المباشرة</p>
+</header>
+
+<main>
+
+<section id="login" class="card">
+<h3>تسجيل دخول المكتب</h3>
+<input id="email" type="email" value="office-alhassan@taxialhassan.app" readonly>
+<input id="password" type="password" placeholder="كلمة مرور المكتب">
+<button id="loginBtn" onclick="login()">دخول</button>
+<p id="error" class="error"></p>
+</section>
+
+<section id="dashboard" class="hidden">
+
+<div class="card">
+<h3>أهلاً بك في مكتب تكسي الحسن</h3>
+<button onclick="logout()">تسجيل الخروج</button>
+</div>
+
+<div class="stats">
+<div class="stat">السائقون المرسلون للموقع
+<strong id="count">0</strong></div>
+<div class="stat">حالة الاتصال
+<strong id="connection">...</strong></div>
+</div>
+
+<div class="card">
+<h3>📍 خريطة السائقين المباشرة</h3>
+<div id="map"></div>
+</div>
+
+<div class="card">
+<h3>🚘 قائمة السائقين ومواقعهم</h3>
+<div id="drivers">جاري التحميل...</div>
+</div>
+
+<div class="card">
+<h3>📋 طلبات الرحلات</h3>
+<div id="requests">جاري تحميل الطلبات...</div>
+</div>
+
+<div class="card">
+<h3>👨‍✈️ طلبات تسجيل السائقين</h3>
+<div id="applications">جاري تحميل الطلبات...</div>
+</div>
+
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const firebaseConfig={
+apiKey:"AIzaSyBVo2hdBiFal2AKZU0WiSJEwoNoMSERjys",
+authDomain:"taxi-alhassan.firebaseapp.com",
+databaseURL:"https://taxi-alhassan-default-rtdb.europe-west1.firebasedatabase.app",
+projectId:"taxi-alhassan",
+storageBucket:"taxi-alhassan.firebasestorage.app",
+messagingSenderId:"940773212878",
+appId:"1:940773212878:web:24ecba080eb04033bc069f"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const db=firebase.database();
+
+let map=null;
+let markers={};
+let started=false;
+
+function login(){
+const password=document.getElementById("password").value;
+const error=document.getElementById("error");
+
+if(!password){
+error.innerText="أدخل كلمة مرور المكتب";
+return;
+}
+
+error.innerText="جاري تسجيل الدخول...";
+
+auth.signInWithEmailAndPassword(
+"office-alhassan@taxialhassan.app",
+password
+).catch(e=>{
+error.innerText="تعذر الدخول: "+e.message;
+});
+}
+
+function logout(){
+auth.signOut();
+}
+
+auth.onAuthStateChanged(async user=>{
+const loginBox=document.getElementById("login");
+const dashboard=document.getElementById("dashboard");
+
+if(!user){
+loginBox.classList.remove("hidden");
+dashboard.classList.add("hidden");
+started=false;
+return;
+}
+
+try{
+const snap=await db.ref("officeSetup").once("value");
+const office=snap.val();
+
+if(!office){
+throw new Error("بيانات المكتب غير موجودة");
+}
+
+loginBox.classList.add("hidden");
+dashboard.classList.remove("hidden");
+
+if(!started){
+started=true;
+startDashboard();
+}
+}catch(e){
+document.getElementById("error").innerText=
+"تعذر قراءة بيانات المكتب: "+e.message;
+auth.signOut();
+}
+});
+
+function startDashboard(){
+
+map=L.map("map").setView([32.0,35.2],10);
+
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+attribution:"© OpenStreetMap"
+}).addTo(map);
+
+setTimeout(()=>map.invalidateSize(),300);
+
+db.ref(".info/connected").on("value",s=>{
+document.getElementById("connection").innerText=
+s.val()?"متصل":"غير متصل";
+});
+
+db.ref("driverLocations").on("value",snapshot=>{
+
+const data=snapshot.val()||{};
+const ids=new Set();
+let count=0;
+let html="";
+
+Object.entries(data).forEach(([id,d])=>{
+
+if(!d)return;
+
+const lat=Number(d.lat);
+const lng=Number(d.lng);
+
+if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+if(lat < -90 || lat > 90 || lng < -180 || lng > 180)return;
+
+count++;
+ids.add(id);
+
+const position=[lat,lng];
+
+if(markers[id]){
+markers[id].setLatLng(position);
+}else{
+markers[id]=L.marker(position).addTo(map);
+}
+
+markers[id].bindPopup(
+"<b>سيارة سائق</b><br>"+id
+);
+
+html+=`
+<div class="driver">
+🚕 <b>${id}</b><br>
+<span class="green">الموقع مستلم</span><br>
+خط العرض: ${lat}<br>
+خط الطول: ${lng}
+</div>
+`;
+});
+
+Object.keys(markers).forEach(id=>{
+if(!ids.has(id)){
+map.removeLayer(markers[id]);
+delete markers[id];
+}
+});
+
+document.getElementById("count").innerText=count;
+document.getElementById("drivers").innerHTML=
+html||"لا توجد مواقع مستلمة حالياً.";
+
+if(count>0&&!map._centered){
+const first=Object.values(markers)[0];
+map.setView(first.getLatLng(),13);
+map._centered=true;
+}
+
+});
+}
+</script>
+</body>
+</html>
