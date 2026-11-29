@@ -1,30 +1,153 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مكتب تكسي الحسن</title>
+
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f3f6;font-family:Arial;color:#172033}
-header{background:#172033;color:white;padding:20px}
+
+body{
+margin:0;
+background:#f1f3f6;
+font-family:Arial;
+color:#172033
+}
+
+header{
+background:#172033;
+color:white;
+padding:20px
+}
+
 header h2{margin:0}
-main{max-width:1100px;margin:auto;padding:15px}
-.card{background:white;padding:16px;border-radius:12px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
-input,button{width:100%;padding:13px;margin:7px 0;border:1px solid #ddd;border-radius:8px;font-size:16px}
-button{background:#e5a900;color:#172033;font-weight:bold;border:0}
-#map{height:430px;border-radius:10px}
+
+main{
+max-width:1100px;
+margin:auto;
+padding:15px
+}
+
+.card{
+background:white;
+padding:16px;
+border-radius:12px;
+margin-bottom:15px;
+box-shadow:0 2px 8px #0001
+}
+
+input,button{
+width:100%;
+padding:13px;
+margin:7px 0;
+border:1px solid #ddd;
+border-radius:8px;
+font-size:16px
+}
+
+button{
+background:#e5a900;
+color:#172033;
+font-weight:bold;
+border:0
+}
+
+#map{
+height:430px;
+border-radius:10px;
+z-index:1
+}
+
 .hidden{display:none}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:#f5f6f8;padding:15px;text-align:center;border-radius:9px}
-.stat strong{display:block;font-size:26px;margin-top:8px}
-.driver{padding:12px;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+
+.stats{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px
+}
+
+.stat{
+background:#f5f6f8;
+padding:15px;
+text-align:center;
+border-radius:9px
+}
+
+.stat strong{
+display:block;
+font-size:26px;
+margin-top:8px
+}
+
+.driver{
+padding:12px;
+border-bottom:1px solid #eee;
+overflow-wrap:anywhere
+}
+
 .error{color:#c62828}
-.green{color:green}
+
+/* علامة السيارة */
+.car-marker{
+width:38px;
+height:38px;
+border:3px solid white;
+border-radius:50%;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:23px;
+box-shadow:0 2px 7px #0006;
+}
+
+.car-green{background:#16a34a}
+.car-blue{background:#1677e8}
+.car-yellow{background:#eab308}
+.car-gray{background:#777}
+
+.driver-name{
+background:white;
+border:1px solid #ddd;
+border-radius:6px;
+padding:4px 7px;
+font-size:12px;
+font-weight:bold;
+color:#172033;
+box-shadow:0 1px 5px #0003;
+white-space:nowrap;
+}
+
+.leaflet-tooltip.driver-name:before{
+display:none
+}
+
+.status-dot{
+display:inline-block;
+width:10px;
+height:10px;
+border-radius:50%;
+margin-left:5px
+}
+
+.legend{
+display:flex;
+flex-wrap:wrap;
+gap:12px;
+margin-top:12px;
+font-size:13px
+}
+
+.legend span{
+display:flex;
+align-items:center;
+gap:4px
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -36,9 +159,15 @@ button{background:#e5a900;color:#172033;font-weight:bold;border:0}
 
 <section id="login" class="card">
 <h3>تسجيل دخول المكتب</h3>
-<input id="email" type="email" value="office-alhassan@taxialhassan.app" readonly>
-<input id="password" type="password" placeholder="كلمة مرور المكتب">
+
+<input id="email" type="email"
+value="office-alhassan@taxialhassan.app" readonly>
+
+<input id="password" type="password"
+placeholder="كلمة مرور المكتب">
+
 <button id="loginBtn" onclick="login()">دخول</button>
+
 <p id="error" class="error"></p>
 </section>
 
@@ -50,15 +179,28 @@ button{background:#e5a900;color:#172033;font-weight:bold;border:0}
 </div>
 
 <div class="stats">
-<div class="stat">السائقون المرسلون للموقع
-<strong id="count">0</strong></div>
-<div class="stat">حالة الاتصال
-<strong id="connection">...</strong></div>
+<div class="stat">
+السائقون المرسلون للموقع
+<strong id="count">0</strong>
+</div>
+
+<div class="stat">
+حالة الاتصال
+<strong id="connection">...</strong>
+</div>
 </div>
 
 <div class="card">
 <h3>📍 خريطة السائقين المباشرة</h3>
+
 <div id="map"></div>
+
+<div class="legend">
+<span>🟢 متاح</span>
+<span>🔵 متجه للراكب</span>
+<span>🟡 الرحلة جارية</span>
+<span>⚪ غير متصل</span>
+</div>
 </div>
 
 <div class="card">
@@ -85,6 +227,7 @@ button{background:#e5a900;color:#172033;font-weight:bold;border:0}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
+
 const firebaseConfig={
 apiKey:"AIzaSyBVo2hdBiFal2AKZU0WiSJEwoNoMSERjys",
 authDomain:"taxi-alhassan.firebaseapp.com",
@@ -96,6 +239,7 @@ appId:"1:940773212878:web:24ecba080eb04033bc069f"
 };
 
 firebase.initializeApp(firebaseConfig);
+
 const auth=firebase.auth();
 const db=firebase.database();
 
@@ -103,7 +247,12 @@ let map=null;
 let markers={};
 let started=false;
 
+let locationsData={};
+let directoryData={};
+let statusData={};
+
 function login(){
+
 const password=document.getElementById("password").value;
 const error=document.getElementById("error");
 
@@ -120,6 +269,7 @@ password
 ).catch(e=>{
 error.innerText="تعذر الدخول: "+e.message;
 });
+
 }
 
 function logout(){
@@ -127,17 +277,21 @@ auth.signOut();
 }
 
 auth.onAuthStateChanged(async user=>{
+
 const loginBox=document.getElementById("login");
 const dashboard=document.getElementById("dashboard");
 
 if(!user){
+
 loginBox.classList.remove("hidden");
 dashboard.classList.add("hidden");
 started=false;
+
 return;
 }
 
 try{
+
 const snap=await db.ref("officeSetup").once("value");
 const office=snap.val();
 
@@ -152,36 +306,192 @@ if(!started){
 started=true;
 startDashboard();
 }
+
 }catch(e){
+
 document.getElementById("error").innerText=
 "تعذر قراءة بيانات المكتب: "+e.message;
+
 auth.signOut();
+
 }
+
 });
+
+function escapeHTML(value){
+
+return String(value??"").replace(/[&<>"']/g,char=>({
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#39;"
+}[char]));
+
+}
+
+/* تحديد لون السيارة حسب حالة السائق */
+
+function getDriverStatus(id){
+
+const status=statusData[id]||{};
+
+const current=String(status.status||"").toLowerCase();
+
+if(
+status.active===false ||
+current==="offline" ||
+current==="disconnected" ||
+current==="inactive"
+){
+return {
+color:"gray",
+label:"غير متصل",
+className:"car-gray"
+};
+}
+
+if(
+current==="available" ||
+current==="online" ||
+current==="free"
+){
+return {
+color:"green",
+label:"متاح",
+className:"car-green"
+};
+}
+
+if([
+"accepted",
+"assigned",
+"heading_to_pickup",
+"going_to_pickup",
+"en_route",
+"on_the_way",
+"to_pickup",
+"arriving"
+].includes(current)){
+
+return {
+color:"blue",
+label:"متجه لاستلام الراكب",
+className:"car-blue"
+};
+
+}
+
+if([
+"on_trip",
+"in_trip",
+"trip_started",
+"ongoing",
+"busy",
+"picked_up",
+"passenger_on_board"
+].includes(current)){
+
+return {
+color:"yellow",
+label:"الرحلة جارية",
+className:"car-yellow"
+};
+
+}
+
+return {
+color:"gray",
+label:"الحالة غير محددة",
+className:"car-gray"
+};
+
+}
+
+/* إنشاء شكل السيارة */
+
+function createCarIcon(status){
+
+return L.divIcon({
+
+className:"",
+html:`
+<div class="car-marker ${status.className}">
+🚕
+</div>
+`,
+
+iconSize:[38,38],
+iconAnchor:[19,19]
+
+});
+
+}
+
+/* تشغيل لوحة المكتب */
 
 function startDashboard(){
 
 map=L.map("map").setView([32.0,35.2],10);
 
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+L.tileLayer(
+"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+{
 attribution:"© OpenStreetMap"
-}).addTo(map);
+}
+).addTo(map);
 
-setTimeout(()=>map.invalidateSize(),300);
+setTimeout(()=>{
+map.invalidateSize();
+},300);
 
 db.ref(".info/connected").on("value",s=>{
+
 document.getElementById("connection").innerText=
 s.val()?"متصل":"غير متصل";
+
 });
+
+/* استقبال مواقع السائقين */
 
 db.ref("driverLocations").on("value",snapshot=>{
 
-const data=snapshot.val()||{};
+locationsData=snapshot.val()||{};
+renderDrivers();
+
+});
+
+/* استقبال أسماء وأرقام السائقين */
+
+db.ref("driverDirectory").on("value",snapshot=>{
+
+directoryData=snapshot.val()||{};
+renderDrivers();
+
+});
+
+/* استقبال حالات السائقين */
+
+db.ref("driverStatus").on("value",snapshot=>{
+
+statusData=snapshot.val()||{};
+renderDrivers();
+
+});
+
+}
+
+/* تحديث الخريطة والقائمة */
+
+function renderDrivers(){
+
+if(!map)return;
+
 const ids=new Set();
 let count=0;
 let html="";
 
-Object.entries(data).forEach(([id,d])=>{
+Object.entries(locationsData).forEach(([id,d])=>{
 
 if(!d)return;
 
@@ -189,52 +499,116 @@ const lat=Number(d.lat);
 const lng=Number(d.lng);
 
 if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+
 if(lat < -90 || lat > 90 || lng < -180 || lng > 180)return;
 
-count++;
 ids.add(id);
+count++;
 
 const position=[lat,lng];
 
+const driver=directoryData[id]||{};
+const status=getDriverStatus(id);
+
+const driverName=driver.name||"سائق";
+const driverNo=driver.driverNo||"";
+const displayName=driverNo
+?driverName+" - رقم "+driverNo
+:driverName;
+
+const safeName=escapeHTML(displayName);
+const safeStatus=escapeHTML(status.label);
+
+const popup=`
+<b>${safeName}</b><br>
+الحالة: ${safeStatus}<br>
+خط العرض: ${lat}<br>
+خط الطول: ${lng}
+`;
+
 if(markers[id]){
+
 markers[id].setLatLng(position);
+
+markers[id].setIcon(createCarIcon(status));
+
+markers[id].setTooltipContent(safeName);
+
+markers[id].setPopupContent(popup);
+
 }else{
-markers[id]=L.marker(position).addTo(map);
+
+markers[id]=L.marker(position,{
+icon:createCarIcon(status)
+}).addTo(map);
+
+markers[id].bindTooltip(safeName,{
+permanent:true,
+direction:"right",
+offset:[20,0],
+className:"driver-name"
+});
+
+markers[id].bindPopup(popup);
+
 }
 
-markers[id].bindPopup(
-"<b>سيارة سائق</b><br>"+id
-);
+const colorText={
+green:"#16a34a",
+blue:"#1677e8",
+yellow:"#d6a000",
+gray:"#777"
+}[status.color];
 
 html+=`
 <div class="driver">
-🚕 <b>${id}</b><br>
-<span class="green">الموقع مستلم</span><br>
+
+🚕 <b>${safeName}</b><br>
+
+<span style="color:${colorText};font-weight:bold">
+● ${safeStatus}
+</span><br>
+
+<span>الموقع مستلم</span><br>
+
 خط العرض: ${lat}<br>
 خط الطول: ${lng}
+
 </div>
 `;
+
 });
 
+/* حذف السائق الذي لم يعد يرسل موقعاً */
+
 Object.keys(markers).forEach(id=>{
+
 if(!ids.has(id)){
+
 map.removeLayer(markers[id]);
 delete markers[id];
+
 }
+
 });
 
 document.getElementById("count").innerText=count;
+
 document.getElementById("drivers").innerHTML=
 html||"لا توجد مواقع مستلمة حالياً.";
 
 if(count>0&&!map._centered){
+
 const first=Object.values(markers)[0];
+
 map.setView(first.getLatLng(),13);
+
 map._centered=true;
+
 }
 
-});
 }
+
 </script>
 </body>
 </html>
